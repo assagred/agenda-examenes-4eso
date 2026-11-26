@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agenda de Exámenes · 4º ESO</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Pantalla de acceso (cuando se usa con servidor Flask) -->
+  <section id="authView" class="auth-screen hidden" aria-label="Acceso de usuario">
+    <div class="auth-card">
+      <div class="brand auth-brand">
+        <div class="brand-badge" aria-hidden="true">4º</div>
+        <div>
+          <h1>Agenda de Exámenes · 4º ESO</h1>
+          <p class="subtitle">Inicia sesión o crea tu cuenta para guardar tus exámenes</p>
+        </div>
+      </div>
+
+      <div class="auth-tabs" role="tablist" aria-label="Modo de acceso">
+        <button id="authLoginTab" class="tab-btn active" type="button" role="tab" aria-selected="true">
+          Iniciar sesión
+        </button>
+        <button id="authRegisterTab" class="tab-btn" type="button" role="tab" aria-selected="false">
+          Crear cuenta
+        </button>
+      </div>
+
+      <form id="authForm" class="auth-form">
+        <div class="form-group">
+          <label for="authUsername">Usuario</label>
+          <input
+            id="authUsername"
+            type="text"
+            required
+            minlength="3"
+            maxlength="32"
+            autocomplete="username"
+            placeholder="Ej: oscar"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="authPassword">Contraseña</label>
+          <input
+            id="authPassword"
+            type="password"
+            required
+            minlength="4"
+            autocomplete="current-password"
+            placeholder="Mínimo 4 caracteres"
+          />
+        </div>
+
+        <p id="authHint" class="field-hint hidden"></p>
+        <p id="authError" class="auth-error hidden" role="alert"></p>
+
+        <button id="authSubmitBtn" class="btn btn-primary auth-submit" type="submit">
+          Entrar
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <div id="appShell" class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">4º</div>
+        <div>
+          <h1>Agenda de Exámenes · 4º ESO</h1>
+          <p class="subtitle">Fechas, temario que entra y progreso de repaso</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="userChip" class="user-chip hidden"></span>
+        <button id="themeToggle" class="btn btn-ghost" type="button" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema claro/oscuro">
+          <span id="themeIcon">🌙</span>
+          <span class="hide-sm">Tema</span>
+        </button>
+        <button id="manageSubjectsBtn" class="btn btn-ghost" type="button">
+          📚 <span class="hide-sm">Asignaturas</span>
+        </button>
+        <div class="backup-menu">
+          <button id="exportBtn" class="btn btn-ghost" type="button" title="Exportar copia de seguridad (JSON)">
+            ⬇️ <span class="hide-sm">Exportar</span>
+          </button>
+          <label class="btn btn-ghost file-btn" title="Importar copia de seguridad (JSON)">
+            ⬆️ <span class="hide-sm">Importar</span>
+            <input id="importInput" type="file" accept="application/json" hidden />
+          </label>
+        </div>
+        <button id="newExamBtn" class="btn btn-primary" type="button">
+          + Nuevo examen
+        </button>
+        <button id="logoutBtn" class="btn btn-ghost hidden" type="button" title="Cerrar sesión">
+          Salir
+        </button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- Resumen rápido -->
+      <section class="stats-grid" aria-label="Resumen de exámenes">
+        <article class="stat-card">
+          <span class="stat-label">Próximos exámenes</span>
+          <strong class="stat-value" id="statPending">0</strong>
+          <span class="stat-hint" id="statThisWeek">0 esta semana</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Siguiente examen</span>
+          <strong class="stat-value stat-next" id="statNextTitle">Sin pendientes</strong>
+          <span class="stat-hint" id="statNextCountdown">Añade tu próximo examen</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Temario repasado</span>
+          <strong class="stat-value" id="statProgress">0%</strong>
+          <div class="mini-progress" aria-hidden="true">
+            <div class="mini-progress-bar" id="statProgressBar"></div>
+          </div>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Nota media</span>
+          <strong class="stat-value" id="statAvgGrade">—</strong>
+          <span class="stat-hint" id="statGradedCount">Sin notas registradas</span>
+        </article>
+      </section>
+
+      <!-- Controles y filtros -->
+      <section class="toolbar" aria-label="Filtros y vista">
+        <div class="view-tabs" role="tablist" aria-label="Cambiar vista">
+          <button class="tab-btn active" data-view="list" role="tab" aria-selected="true" type="button">
+            📋 Lista de exámenes
+          </button>
+          <button class="tab-btn" data-view="calendar" role="tab" aria-selected="false" type="button">
+            📅 Calendario
+          </button>
+        </div>
+
+        <div class="filters">
+          <div class="search-box">
+            <span class="search-icon" aria-hidden="true">🔍</span>
+            <input
+              id="searchInput"
+              type="search"
+              placeholder="Buscar tema, contenido o asignatura..."
+              aria-label="Buscar por tema, contenido o asignatura"
+            />
+          </div>
+
+          <select id="subjectFilter" aria-label="Filtrar por asignatura">
+            <option value="all">Todas las asignaturas</option>
+          </select>
+
+          <select id="statusFilter" aria-label="Filtrar por estado">
+            <option value="upcoming">Pendientes</option>
+            <option value="all">Todos</option>
+            <option value="completed">Realizados</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- Vista Lista -->
+      <section id="listView" class="view-panel">
+        <div id="examList" class="exam-grid"></div>
+        <div id="emptyState" class="empty-state hidden">
+          <div class="empty-icon" aria-hidden="true">📝</div>
+          <h2>No hay exámenes que mostrar</h2>
+          <p>Apunta tu próximo examen con la fecha y los temas que entran, o carga unos ejemplos de 4º ESO para probar.</p>
+          <div class="empty-actions">
+            <button id="emptyAddBtn" class="btn btn-primary" type="button">+ Añadir primer examen</button>
+            <button id="loadSamplesBtn" class="btn btn-ghost" type="button">Cargar ejemplos de 4º ESO</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Vista Calendario -->
+      <section id="calendarView" class="view-panel hidden" aria-label="Calendario mensual de exámenes">
+        <div class="calendar-card">
+          <div class="calendar-header">
+            <button id="prevMonthBtn" class="btn btn-ghost" type="button" aria-label="Mes anterior">◀</button>
+            <h2 id="calendarTitle">Mes Año</h2>
+            <div class="calendar-nav-right">
+              <button id="todayBtn" class="btn btn-ghost" type="button">Hoy</button>
+              <button id="nextMonthBtn" class="btn btn-ghost" type="button" aria-label="Mes siguiente">▶</button>
+            </div>
+          </div>
+          <div class="calendar-weekdays" aria-hidden="true">
+            <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
+          </div>
+          <div id="calendarGrid" class="calendar-grid"></div>
+        </div>
+
+        <aside class="calendar-day-panel" id="calendarDayPanel">
+          <div class="day-panel-header">
+            <h3 id="selectedDayTitle">Selecciona un día</h3>
+            <button id="addOnSelectedDayBtn" class="btn btn-primary btn-sm" type="button">+ Añadir aquí</button>
+          </div>
+          <div id="selectedDayExams" class="day-exams-list"></div>
+        </aside>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal: Crear / Editar Examen -->
+  <dialog id="examModal" class="modal" aria-labelledby="examModalTitle">
+    <form id="examForm" class="modal-card" method="dialog">
+      <div class="modal-header">
+        <h2 id="examModalTitle">Nuevo examen</h2>
+        <button type="button" class="icon-btn" id="closeExamModal" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <input type="hidden" id="examId" />
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="examSubject">Asignatura *</label>
+            <select id="examSubject" required></select>
+          </div>
+          <div class="form-group">
+            <label for="examType">Tipo</label>
+            <select id="examType">
+              <option value="Parcial">Examen parcial</option>
+              <option value="Global">Evaluación / Global</option>
+              <option value="Recuperación">Recuperación</option>
+              <option value="Control">Control corto</option>
+              <option value="Oral / Exposición">Oral / Exposición</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="examTitle">Título del examen *</label>
+          <input
+            id="examTitle"
+            type="text"
+            required
+            maxlength="100"
+            placeholder="Ej: Tema 3 y 4 · Ecuaciones y sistemas"
+          />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="examDate">Fecha *</label>
+            <input id="examDate" type="date" required />
+          </div>
+          <div class="form-group">
+            <label for="examTime">Hora (opcional)</label>
+            <input id="examTime" type="time" />
+          </div>
+          <div class="form-group">
+            <label for="examPriority">Dificultad / Prioridad</label>
+            <select id="examPriority">
+              <option value="media">Media</option>
+              <option value="alta">Alta (mucho temario)</option>
+              <option value="baja">Baja</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Contenidos que entran (temario)</label>
+          <div class="topic-adder">
+            <input
+              id="newTopicInput"
+              type="text"
+              placeholder="Escribe un tema o apartado y pulsa Añadir (o Enter)..."
+            />
+            <button id="addTopicBtn" class="btn btn-secondary" type="button">Añadir</button>
+          </div>
+          <p class="field-hint">También puedes pegar varios contenidos separados por saltos de línea.</p>
+          <ul id="modalTopicsList" class="modal-topics-list"></ul>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="examNotes">Notas / indicaciones del profe</label>
+            <textarea
+              id="examNotes"
+              rows="2"
+              placeholder="Ej: Entra hasta la pág. 68. Llevar calculadora científica."
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="form-row form-row-end">
+          <div class="form-group">
+            <label for="examGrade">Nota obtenida (opcional, 0-10)</label>
+            <input id="examGrade" type="number" min="0" max="10" step="0.01" placeholder="Ej: 8.25" />
+          </div>
+          <label class="checkbox-inline">
+            <input id="examCompleted" type="checkbox" />
+            <span>Marcar examen como realizado</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-danger hidden" id="deleteExamBtn">Eliminar</button>
+        <div class="modal-footer-right">
+          <button type="button" class="btn btn-ghost" id="cancelExamBtn">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar examen</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal: Gestionar Asignaturas de 4º ESO -->
+  <dialog id="subjectsModal" class="modal" aria-labelledby="subjectsModalTitle">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h2 id="subjectsModalTitle">Asignaturas de 4º ESO</h2>
+        <button type="button" class="icon-btn" id="closeSubjectsModal" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="addSubjectForm" class="subject-adder">
+          <input id="newSubjectName" type="text" placeholder="Nueva asignatura (ej: Latín)" required maxlength="45" />
+          <input id="newSubjectColor" type="color" value="#6366f1" title="Color de la asignatura" />
+          <button class="btn btn-primary" type="submit">Añadir</button>
+        </form>
+        <ul id="subjectsList" class="subjects-list"></ul>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" id="resetSubjectsBtn">Restaurar predeterminadas</button>
+        <button type="button" class="btn btn-primary" id="doneSubjectsBtn">Listo</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
